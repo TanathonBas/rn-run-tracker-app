@@ -14,7 +14,7 @@ export default function RootLayout() {
     }
   }, [fontsLoaded]);
 
-  if (fontsLoaded) {
+  if (!fontsLoaded) {
     return null;
   }
   return (

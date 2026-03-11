@@ -1,10 +1,13 @@
+import { supabase } from '@/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import { decode } from 'base64-arraybuffer';
 import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
+import { Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function Add() {
+    const router = useRouter();
 
     const [location, setLocation] = useState('');
     const [distance, setDistance] = useState('');
@@ -31,6 +34,45 @@ export default function Add() {
             setBase64Image(result.assets[0].base64 || null);
         }
     };
+
+    const handleSaveToSupaBase = async () => {
+        if (!location || !distance || !image) {
+            Alert.alert('กรุณากรอกข้อมูลให้ครบถ้วนและถ่ายภาพสถานที่');
+            return;
+        }
+
+        let image_url = null;
+        const filename = `ima_${Date.now()}.jpg`;
+        const { error: uploadError } = await supabase.storage.from("run_bk")
+            .upload(filename, decode(base64Image!), {
+                contentType: 'image/jpeg',
+            });
+
+        if (uploadError) throw uploadError;
+
+        image_url = await supabase.storage
+            .from("run_bk")
+            .getPublicUrl(filename)
+            .data.publicUrl;
+
+        const { error: insertError } = await supabase.from("runs").insert([
+            {
+                location: location,
+                distance: distance,
+                timeofday: timeofday,
+                image_url: image_url,
+                run_date: new Date().toISOString().split('T')[0],
+            },
+        ]);
+
+        if (insertError) {
+            Alert.alert('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+            return;
+        }
+
+        Alert.alert('บันทึกข้อมูลสำเร็จ');
+        router.back();
+    }
 
     return (
         <KeyboardAvoidingView
@@ -67,7 +109,7 @@ export default function Add() {
                         </View>)
                     }
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.saveButton}>
+                <TouchableOpacity style={styles.saveButton} onPress={handleSaveToSupaBase}>
                     <Text style={{ fontFamily: 'Kanit-700Bold', color: '#fff' }}>
                         บันทึกข้อมูล
                     </Text>
@@ -101,3 +143,4 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20, paddingVertical: 10, borderRadius: 5, marginRight: 10
     },
 })
+
